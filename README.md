@@ -16,37 +16,29 @@ The stations are component making and inspection, table assembly, wood finishing
 ## Run
 
 ```powershell
-python -m pip install -r requirements.txt
+python -m pip install matplotlib Pillow requests
 python hmi.py
 python prod.py
-python -m unittest -v
 python anim.py
 ```
 
-## Telemetry
+`python anim.py` creates `wooden_table_production_line.gif` in this folder.
+
+## Optional InfluxDB telemetry
+
+The HMI sends `parts_produced`, `reject_count`, and `machine_state` to an InfluxDB 2.x endpoint. Configure it with:
 
 ```powershell
-docker compose up -d
+$env:INFLUX_URL = "http://localhost:8086"
+$env:INFLUX_ORG = "srh"
+$env:INFLUX_BUCKET = "wooden_tables"
+$env:INFLUX_TOKEN = "your-token"
+python hmi.py
 ```
-
-- Grafana: http://localhost:3000
-- InfluxDB: http://localhost:8086
-- Grafana credentials: `admin` / `admin`
-- InfluxDB token: `srh-ap-token`
-
-The HMI sends `parts_produced`, `reject_count`, and `machine_state` to InfluxDB. Telemetry failure does not stop production.
 
 ## Project structure
 
 - `prod.py`: domain model and production backend
-- `hmi.py`: Tkinter HMI and instrumented production thread
-- `telemetry.py`: optional InfluxDB client
-- `anim.py`: GIF animation generator
-- `test_prod.py`: focused unit tests
-- `docker-compose.yml`: InfluxDB and Grafana services
-- `index.html`: project website
-- `generate_report.py`: PDF report generator
-
-## AI tool disclosure
-
-This project was assisted by an AI coding tool. Relevant prompts and correction steps are included in `AI_DISCLOSURE.md` and in the generated PDF appendix.
+- `hmi.py`: Tkinter HMI, instrumented production thread, and optional InfluxDB client
+- `anim.py`: renderer-independent simulation state (`tick()` / `snapshot()`) and GIF renderer
+- `wooden_table_production_line.gif`: generated animation preview
