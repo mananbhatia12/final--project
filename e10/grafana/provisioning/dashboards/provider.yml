@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: Wooden Table E10
+    orgId: 1
+    folder: Wooden Table
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

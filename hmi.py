@@ -31,9 +31,9 @@ STEP_DELAY = 0.35
 class InfluxWriter:
     def __init__(self) -> None:
         self.url = os.getenv("INFLUX_URL", "http://localhost:8086")
-        self.org = os.getenv("INFLUX_ORG", "srh")
-        self.bucket = os.getenv("INFLUX_BUCKET", "wooden_tables")
-        self.token = os.getenv("INFLUX_TOKEN", "srh-ap-token")
+        self.org = os.getenv("INFLUX_ORG", "table-e10")
+        self.bucket = os.getenv("INFLUX_BUCKET", "tables")
+        self.token = os.getenv("INFLUX_TOKEN", "table-e10-local-token")
 
     def write(self, measurement: str, fields: dict,
               tags: Optional[dict] = None) -> bool:
@@ -79,8 +79,9 @@ class InstrumentedLine(ProductionLine):
             )
             state = 0 if self.stop.is_set() else 1
             connected = self.influx.write(
-                "production",
+                "table_e10",
                 {"parts_produced": assembled, "reject_count": rejected, "machine_state": state},
+                tags={"line": "table-line-01", "source": "hmi"},
             )
             self.q.put({
                 "type": "telemetry",
@@ -127,9 +128,11 @@ class InstrumentedLine(ProductionLine):
                 "type": "rejected", "item": f"Table #{table.serial}",
                 "station": "Final QC", "reason": reasons,
             })
+            self.write_telemetry()
             return None
         self.stage("packaging", "table")
         result = self.packaging.process(result)
+        self.shipped.append(result)
         self.q.put({"type": "assembled", "serial": result.serial})
         self.stage("shipped", "table")
         self.write_telemetry()
@@ -141,9 +144,8 @@ class InstrumentedLine(ProductionLine):
             self._refill_bins()
             if self.stop.is_set():
                 break
-            table = self._assemble_one()
-            if table is not None:
-                self.shipped.append(table)
+            self._assemble_one()
+        self.write_telemetry()
         self.q.put({
             "type": "status",
             "msg": f"STOPPED  ·  {len(self.shipped)} tables shipped",

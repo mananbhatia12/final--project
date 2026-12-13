@@ -1,0 +1,52 @@
+services:
+  influxdb:
+    image: influxdb:2.7
+    container_name: table-e10-influxdb
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8086:8086"
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: table-admin
+      DOCKER_INFLUXDB_INIT_PASSWORD: ${INFLUX_PASSWORD:-table-e10-local}
+      DOCKER_INFLUXDB_INIT_ORG: ${INFLUX_ORG:-table-e10}
+      DOCKER_INFLUXDB_INIT_BUCKET: ${INFLUX_BUCKET:-tables}
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: ${INFLUX_TOKEN:-table-e10-local-token}
+    volumes:
+      - influx-data:/var/lib/influxdb2
+
+  table-e10:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: table-e10
+    restart: unless-stopped
+    environment:
+      INFLUX_URL: http://influxdb:8086
+      INFLUX_ORG: ${INFLUX_ORG:-table-e10}
+      INFLUX_BUCKET: ${INFLUX_BUCKET:-tables}
+      INFLUX_TOKEN: ${INFLUX_TOKEN:-table-e10-local-token}
+    depends_on:
+      - influxdb
+
+  grafana:
+    image: grafana/grafana:11.0.0
+    container_name: table-e10-grafana
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-table-grafana-local}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      INFLUX_TOKEN: ${INFLUX_TOKEN:-table-e10-local-token}
+    depends_on:
+      - influxdb
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+volumes:
+  influx-data:
+  grafana-data:

@@ -1,0 +1,15 @@
+apiVersion: 1
+
+datasources:
+  - name: Table E10 InfluxDB
+    uid: table-e10-influxdb
+    type: influxdb
+    access: proxy
+    url: http://influxdb:8086
+    isDefault: true
+    jsonData:
+      version: Flux
+      organization: table-e10
+      defaultBucket: tables
+    secureJsonData:
+      token: $INFLUX_TOKEN
