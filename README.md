@@ -16,13 +16,19 @@ The stations are component making and inspection, table assembly, wood finishing
 ## Run
 
 ```powershell
-python -m pip install matplotlib Pillow requests
+python -m pip install -r requirements.txt
 python hmi.py
 python prod.py
 python anim.py
 ```
 
 `python anim.py` creates `wooden_table_production_line.gif` in this folder.
+
+## Tests
+
+```powershell
+python -m unittest -v test_mes.py
+```
 
 ## Optional InfluxDB telemetry
 
@@ -39,6 +45,10 @@ python hmi.py
 ## Project structure
 
 - `prod.py`: domain model and production backend
-- `hmi.py`: Tkinter HMI, instrumented production thread, and optional InfluxDB client
+- `hmi.py`: Tkinter HMI, work-order queue, PDF report export, and optional InfluxDB client
+- `mes.py`: per-order production metrics, rejection history, and product genealogy
+- `work_orders.py`: table component variants, work orders, and saved recipes
 - `anim.py`: renderer-independent simulation state (`tick()` / `snapshot()`) and GIF renderer
 - `wooden_table_production_line.gif`: generated animation preview
+
+The MES HMI provides serial-numbered work orders, table-component recipes, a production queue, rejection log, and assembly genealogy. Use **Download report PDF** in the HMI to export cumulative production records from the current application session.

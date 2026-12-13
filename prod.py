@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import time
 from abc import ABC, abstractmethod
 from collections import deque
 from dataclasses import dataclass, field
@@ -20,6 +21,9 @@ class Component:
     name: str
     serial: int
     quality: Quality = Quality.OK
+    variant: str = ""
+    machine: str = ""
+    timestamp: float = field(default_factory=time.time)
 
 
 @dataclass
@@ -33,6 +37,9 @@ class WoodenTable:
     finish_ok: bool = False
     packaged: bool = False
     defect_reasons: List[str] = field(default_factory=list)
+    order_number: int = 0
+    order_name: str = ""
+    timestamp: float = field(default_factory=time.time)
 
     def is_complete(self) -> bool:
         return all((self.tabletop, self.legs, self.apron, self.screws))
@@ -57,15 +64,30 @@ class Station(ABC):
 
 
 class ComponentMaker(Station):
-    def __init__(self, component_name: str, defect_rate: float = 0.05):
+    def __init__(
+        self,
+        component_name: str,
+        defect_rate: float = 0.05,
+        variant: str = "",
+        machine_id: str = "",
+    ):
         super().__init__(f"Make {component_name}", defect_rate)
         self.component_name = component_name
+        self.variant = variant
+        self.machine_id = machine_id or f"MKR-{component_name.upper()}-1"
         self._counter = 0
 
     def process(self, _ignored=None) -> Component:
         self._counter += 1
         self.processed += 1
-        part = Component(self.component_name, self._counter, self._maybe_defect())
+        part = Component(
+            name=self.component_name,
+            serial=self._counter,
+            quality=self._maybe_defect(),
+            variant=self.variant,
+            machine=self.machine_id,
+            timestamp=time.time(),
+        )
         self.log(f"produced {part.name}#{part.serial} -> {part.quality.name}")
         return part
 
@@ -86,7 +108,12 @@ class AssemblyStation(Station):
         super().__init__("Table Assembly", defect_rate)
         self._counter = 0
 
-    def process(self, parts: Dict[str, Component]) -> WoodenTable:
+    def process(
+        self,
+        parts: Dict[str, Component],
+        order_number: int = 0,
+        order_name: str = "",
+    ) -> WoodenTable:
         self._counter += 1
         self.processed += 1
         table = WoodenTable(
@@ -96,6 +123,9 @@ class AssemblyStation(Station):
             apron=parts["apron"],
             screws=parts["screws"],
             quality=self._maybe_defect(),
+            order_number=order_number,
+            order_name=order_name,
+            timestamp=time.time(),
         )
         if table.quality is Quality.DEFECTIVE:
             table.defect_reasons.append("Assembly joint failure")
@@ -149,8 +179,26 @@ class Packaging(Station):
 class ProductionLine:
     COMPONENT_NAMES = ("tabletop", "legs", "apron", "screws")
 
-    def __init__(self):
-        self.makers = {name: ComponentMaker(name) for name in self.COMPONENT_NAMES}
+    def __init__(
+        self,
+        order_number: int = 0,
+        order_name: str = "",
+        part_variants: Optional[Dict[str, str]] = None,
+        defect_multipliers: Optional[Dict[str, float]] = None,
+    ):
+        self.order_number = order_number
+        self.order_name = order_name or "Standard Table"
+        part_variants = part_variants or {}
+        defect_multipliers = defect_multipliers or {}
+        self.makers = {
+            name: ComponentMaker(
+                name,
+                defect_rate=0.05 * defect_multipliers.get(name, 1.0),
+                variant=part_variants.get(name, ""),
+                machine_id=f"MKR-{name.upper()}-{order_number or 1}",
+            )
+            for name in self.COMPONENT_NAMES
+        }
         self.qcs = {name: QualityControl(f"QC {name}") for name in self.COMPONENT_NAMES}
         self.bins: Dict[str, Deque[Component]] = {
             name: deque() for name in self.COMPONENT_NAMES
@@ -171,7 +219,7 @@ class ProductionLine:
 
     def _assemble_one(self) -> Optional[WoodenTable]:
         parts = {name: self.bins[name].popleft() for name in self.COMPONENT_NAMES}
-        table = self.assembly.process(parts)
+        table = self.assembly.process(parts, self.order_number, self.order_name)
         table = self.finishing.process(table)
         table = self.final_qc.process(table)
         if table is None:
